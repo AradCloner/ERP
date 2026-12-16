@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { Avatar, Button, Dropdown, Layout, Menu, Spin } from 'antd'
+import { Avatar, Button, Dropdown, Layout, Menu, Result, Spin } from 'antd'
 import {
   AccountBookOutlined, BankOutlined, BuildOutlined, DashboardOutlined, ExperimentOutlined, ExportOutlined, FileDoneOutlined, FileTextOutlined, FundOutlined, ImportOutlined, InboxOutlined, LogoutOutlined,
   KeyOutlined, MenuFoldOutlined, MenuUnfoldOutlined, PayCircleOutlined, RollbackOutlined, SettingOutlined, ShoppingCartOutlined, SolutionOutlined, SwapOutlined, TeamOutlined, UserOutlined, WalletOutlined,
@@ -8,6 +8,7 @@ import {
 import { api, getToken, setToken, setUnauthorizedHandler } from './lib/api.js'
 import { AuthContext } from './lib/hooks.js'
 import { LABELS } from './lib/format.js'
+import { HR_ONLY } from './lib/demo.js'
 import { FormModal } from './components/Fields.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import Login from './pages/Login.jsx'
@@ -31,6 +32,14 @@ const { Sider, Header, Content } = Layout
 function menuFor(role) {
   const finance = role !== 'WAREHOUSE'
   const group = (key, label, children) => ({ key, type: 'group', label, children })
+  const hr = group('g-hr', 'پرسنل و حقوق', [
+    { key: '/personnel', icon: <SolutionOutlined />, label: 'پروفایل پرسنلی' },
+    { key: '/payroll', icon: <PayCircleOutlined />, label: 'محاسبه حقوق' },
+  ])
+  const tools = group('g-tools', 'ابزارها', [
+    { key: '/settings', icon: <SettingOutlined />, label: 'اطلاعات پایه و تنظیمات' },
+  ])
+  if (HR_ONLY) return finance ? [hr, tools] : []
   const items = [
     finance && group('g-main', 'اصلی', [
       { key: '/', icon: <DashboardOutlined />, label: 'داشبورد حسابداری' },
@@ -56,13 +65,8 @@ function menuFor(role) {
       { key: '/vouchers', icon: <AccountBookOutlined />, label: 'اسناد حسابداری' },
       { key: '/reports', icon: <FundOutlined />, label: 'گزارش‌ها' },
     ]),
-    finance && group('g-hr', 'پرسنل و حقوق', [
-      { key: '/personnel', icon: <SolutionOutlined />, label: 'پروفایل پرسنلی' },
-      { key: '/payroll', icon: <PayCircleOutlined />, label: 'محاسبه حقوق' },
-    ]),
-    group('g-tools', 'ابزارها', [
-      { key: '/settings', icon: <SettingOutlined />, label: 'اطلاعات پایه و تنظیمات' },
-    ]),
+    finance && hr,
+    tools,
   ]
   return items.filter(Boolean)
 }
@@ -76,12 +80,12 @@ function Shell({ user, logout }) {
   const items = useMemo(() => menuFor(user.role), [user.role])
   const selected = '/' + location.pathname.split('/').filter(Boolean).slice(0, 2).join('/')
   const withLinks = (list) => list.map((i) => i.children ? { ...i, children: withLinks(i.children) } : { ...i, label: <Link to={i.key}>{i.label}</Link> })
-  const home = user.role === 'WAREHOUSE' ? '/warehouse' : '/'
+  const home = HR_ONLY ? '/personnel' : user.role === 'WAREHOUSE' ? '/warehouse' : '/'
   const title = items.flatMap((g) => g.children).find((i) => i.key === selected)?.label
   return (
     <Layout style={{ minHeight: '100vh' }}>
       <Sider className="side" theme="light" width={250} collapsible collapsed={collapsed} trigger={null} breakpoint="lg" onBreakpoint={setCollapsed} collapsedWidth={0}>
-        <div className="logo"><span className="logo-mark">E</span><span>سامانه ERP<small>مدیریت یکپارچه</small></span></div>
+        <div className="logo"><span className="logo-mark">E</span><span>سامانه ERP<small>{HR_ONLY ? 'پرسنل و حقوق' : 'مدیریت یکپارچه'}</small></span></div>
         <Menu mode="inline" selectedKeys={[selected]} items={withLinks(items)} />
       </Sider>
       <Layout>
@@ -105,23 +109,29 @@ function Shell({ user, logout }) {
         </Header>
         <Content className="main">
           <ErrorBoundary resetKey={location.pathname}>
+          {items.length === 0 ? <Result status="403" title="این بخش برای نقش شما فعال نیست" /> : (
           <Routes>
-            <Route path="/" element={user.role === 'WAREHOUSE' ? <Navigate to={home} replace /> : <Dashboard />} />
-            <Route path="/warehouse" element={<Warehouse />} />
-            <Route path="/waybills/:direction" element={<Waybills />} />
-            <Route path="/qc" element={<QC />} />
-            <Route path="/production" element={<Production />} />
-            <Route path="/invoices/:kind" element={<Invoices />} />
-            <Route path="/parties" element={<Parties />} />
-            <Route path="/checks" element={<Checks />} />
-            <Route path="/treasury" element={<Treasury />} />
-            <Route path="/vouchers" element={<Vouchers />} />
-            <Route path="/reports" element={<Reports />} />
+            {!HR_ONLY && (
+              <>
+                <Route path="/" element={user.role === 'WAREHOUSE' ? <Navigate to={home} replace /> : <Dashboard />} />
+                <Route path="/warehouse" element={<Warehouse />} />
+                <Route path="/waybills/:direction" element={<Waybills />} />
+                <Route path="/qc" element={<QC />} />
+                <Route path="/production" element={<Production />} />
+                <Route path="/invoices/:kind" element={<Invoices />} />
+                <Route path="/parties" element={<Parties />} />
+                <Route path="/checks" element={<Checks />} />
+                <Route path="/treasury" element={<Treasury />} />
+                <Route path="/vouchers" element={<Vouchers />} />
+                <Route path="/reports" element={<Reports />} />
+              </>
+            )}
             <Route path="/personnel" element={<Personnel />} />
             <Route path="/payroll" element={<Payroll />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to={home} replace />} />
           </Routes>
+          )}
           </ErrorBoundary>
         </Content>
       </Layout>
